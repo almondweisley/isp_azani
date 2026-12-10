@@ -33,7 +33,7 @@ public class BillingService {
     private final ServiceDAO serviceDAO = new ServiceDAO();
     private final PaymentService paymentService = new PaymentService();
 
-    // Decision D3a: the clerk's Run billing button calls this.
+    // Runs billing for every subscribed institution.
     public BillingRun runBilling(LocalDate asOf) throws ServiceException {
         checkDate(asOf, "billing date");
         try {
@@ -47,7 +47,7 @@ public class BillingService {
         }
     }
 
-    // The same run for one institution; the test uses it so other rows stay untouched.
+    // The same run for one institution. BillingForm's Run billing button calls this.
     public BillingRun runBillingFor(int institutionId, LocalDate asOf) throws ServiceException {
         checkDate(asOf, "billing date");
         try {
@@ -68,7 +68,7 @@ public class BillingService {
         YearMonth lastEnded = YearMonth.from(asOf).minusMonths(1);   // the current month is not yet due
         for (YearMonth m = YearMonth.from(sub.getStartDate()); !m.isAfter(lastEnded); m = m.plusMonths(1)) {
             if (billingDAO.cutOffOn(institutionId, m.atDay(1))) {
-                continue;                                            // D5a: no bill for this month
+                continue;                                            // cut off on the 1st: no bill
             }
             if (billingDAO.monthlyPaidBy(institutionId, m, m.atEndOfMonth())) {
                 continue;                                            // paid on time
@@ -78,13 +78,17 @@ public class BillingService {
                 fines++;
             }
             LocalDate graceEnd = m.plusMonths(1).atDay(Fees.DISCONNECT_DAY);   // the 10th of M+1
-            LocalDate cutDate = graceEnd.plusDays(1);                          // D2a: the 11th
+            LocalDate cutDate = graceEnd.plusDays(1);                          // the 11th
             if (asOf.isBefore(cutDate) || billingDAO.monthlyPaidBy(institutionId, m, graceEnd)) {
                 continue;                                            // still in grace, or cleared in time
             }
+            // Nothing to do if the service is cut off now, already stood cut off on the cut date
+            // (an earlier unpaid bill), or this cut is already recorded. Checking the cut date
+            // itself stops a run after a reconnection from adding a disconnection in the past.
             if (billingDAO.findOpenDisconnection(institutionId) != null
+                    || billingDAO.cutOffOn(institutionId, cutDate)
                     || billingDAO.hasDisconnectionOn(institutionId, cutDate)) {
-                continue;                                            // already cut off, or already recorded
+                continue;
             }
             billingDAO.disconnect(new Disconnection(institutionId, cutDate), sub.getSubscriptionId());
             cuts++;
@@ -92,7 +96,7 @@ public class BillingService {
         return new BillingRun(fines, cuts);
     }
 
-    // On time: PaymentService records the plain bill. Late: bill plus fine (D1a).
+    // On time: PaymentService records the plain bill. Late: one payment of bill plus fine.
     public Payment payMonthly(int institutionId, YearMonth month, LocalDate paidOn) throws ServiceException {
         if (month == null) {
             throw new ServiceException("Enter the billing month as yyyy-MM, for example 2026-08.");
@@ -147,7 +151,9 @@ public class BillingService {
                 throw new ServiceException("Clear every overdue bill and fine before reconnecting.");
             }
             Subscription sub = serviceDAO.findByInstitution(institutionId);
-            ReconnectionPayment p = new ReconnectionPayment(institutionId, paidOn);
+            // A cut on the 11th of a month follows the unpaid bill of the month before it.
+            YearMonth causeMonth = YearMonth.from(open.getDisconnectedOn()).minusMonths(1);
+            ReconnectionPayment p = new ReconnectionPayment(institutionId, paidOn, causeMonth);
             open.reconnect(paidOn);
             billingDAO.reconnect(open, p, sub.getSubscriptionId());
             return p;

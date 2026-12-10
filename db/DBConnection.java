@@ -52,7 +52,6 @@ public class DBConnection {
         String user = config.getProperty("db.user");
         String pass = config.getProperty("db.password");
 
-        
         if (url == null || user == null || pass == null) {
             throw new SQLException("Database settings missing. Place db.properties "
                     + "in the project root and fill in db.url, db.user and db.password.");

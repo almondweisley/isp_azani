@@ -16,6 +16,9 @@ import java.time.YearMonth;
 
 public class PaymentDAO {
 
+    // Must match the CHECK constraint on payments.payment_type.
+    private static final String INSTALLATION = "installation";
+
     /** The facts a monthly bill needs: subscription start, plan price and any discount. */
     public static class BillBasis {
         public final LocalDate subscriptionStart;
@@ -30,25 +33,42 @@ public class PaymentDAO {
     }
 
     /** Saves any Payment subclass. The DAO never asks which subclass it received. */
+    // An installation fee also records the installation itself (dated the day the fee is
+    // paid), in the same transaction, so the installations table fills in from the app.
     public int insert(Payment p) throws SQLException {
         String sql = "INSERT INTO payments (institution_id, payment_type, amount, paid_on, billing_month) "
                 + "VALUES (?, ?, ?, ?, ?)";
-        try (Connection con = DBConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setInt(1, p.getInstitutionId());
-            ps.setString(2, p.getType());                  // polymorphic call
-            ps.setBigDecimal(3, p.amountDue());            // polymorphic call
-            ps.setDate(4, Date.valueOf(p.getPaidOn()));
-            if (p.getBillingMonth() == null) {
-                ps.setNull(5, Types.VARCHAR);              // registration and installation rows
-            } else {
-                ps.setString(5, p.getBillingMonth());
-            }
-            ps.executeUpdate();
-            try (ResultSet keys = ps.getGeneratedKeys()) {
-                keys.next();
-                p.setPaymentId(keys.getInt(1));            // MySQL assigned the AUTO_INCREMENT id
+        String installSql = "INSERT INTO installations (institution_id, fee, installed_on) VALUES (?, ?, ?)";
+        try (Connection con = DBConnection.getConnection()) {
+            con.setAutoCommit(false);                      // start the transaction
+            try (PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                ps.setInt(1, p.getInstitutionId());
+                ps.setString(2, p.getType());              // polymorphic call
+                ps.setBigDecimal(3, p.amountDue());        // polymorphic call
+                ps.setDate(4, Date.valueOf(p.getPaidOn()));
+                if (p.getBillingMonth() == null) {
+                    ps.setNull(5, Types.VARCHAR);          // registration and installation rows
+                } else {
+                    ps.setString(5, p.getBillingMonth());
+                }
+                ps.executeUpdate();
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    keys.next();
+                    p.setPaymentId(keys.getInt(1));        // MySQL assigned the AUTO_INCREMENT id
+                }
+                if (INSTALLATION.equals(p.getType())) {
+                    try (PreparedStatement inst = con.prepareStatement(installSql)) {
+                        inst.setInt(1, p.getInstitutionId());
+                        inst.setBigDecimal(2, p.amountDue());
+                        inst.setDate(3, Date.valueOf(p.getPaidOn()));
+                        inst.executeUpdate();
+                    }
+                }
+                con.commit();                              // both rows become permanent together
                 return p.getPaymentId();
+            } catch (SQLException | RuntimeException e) {
+                con.rollback();                            // neither row survives
+                throw e;
             }
         }
     }
@@ -100,7 +120,7 @@ public class PaymentDAO {
                         + "        WHERE u.subscription_id = s.subscription_id "
                         + "        ORDER BY u.upgraded_on, u.upgrade_id LIMIT 1), "
                         + "      s.plan_id) AS plan_in_force, "
-                        // Decision B, reading (i): the discount counts only when the upgrade falls inside this month.
+                        // The discount counts only when the upgrade falls inside this month.
                         + "    (SELECT u.discount_rate FROM upgrades u "
                         + "      WHERE u.subscription_id = s.subscription_id AND u.upgraded_on BETWEEN ? AND ? "
                         + "      ORDER BY u.upgraded_on DESC, u.upgrade_id DESC LIMIT 1) AS discount_rate "

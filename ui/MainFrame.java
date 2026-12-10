@@ -16,9 +16,9 @@ import java.util.function.Supplier;
 
 /**
  * The one window of the application, laid out:
- * a teal stripe and grey banner along the top, a white logo block,
- * a navy menu on the left, a white page header, and a content area
- * that swaps pages with a CardLayout. Run this class to start the app.
+ * a navy menu bar right under the title bar (logo, one button per page, Exit),
+ * a white page header, a content area that swaps pages with a CardLayout,
+ * and a grey status bar along the bottom. Run this class to start the app.
  */
 public class MainFrame extends JFrame {
 
@@ -40,7 +40,7 @@ public class MainFrame extends JFrame {
         }
     }
 
-    // LinkedHashMap keeps insertion order, so the sidebar lists pages in this order.
+    // LinkedHashMap keeps insertion order, so the menu bar lists pages in this order.
     private final Map<String, Page> pages = new LinkedHashMap<>();
     private final Map<String, NavButton> navButtons = new LinkedHashMap<>();
     private final Map<String, Component> builtPages = new LinkedHashMap<>();
@@ -60,7 +60,6 @@ public class MainFrame extends JFrame {
         super("Azani ISP Information System");
 
         // Supplier<Container> + constructor reference: "here is HOW to make the form", not the form itself.
-        // If one of your classes has a different name, change it on its line below.
         pages.put(DASHBOARD,    new Page("Dashboard", "Dashboard",
                 "Overview of institutions, subscriptions and this month's collections", null));
         pages.put(REGISTER,     new Page("Register institution", "Register institution",
@@ -82,20 +81,20 @@ public class MainFrame extends JFrame {
         main.setBackground(Theme.PAGE_GREY);
         main.add(buildHeader(), BorderLayout.NORTH);
         content.setBackground(Theme.PAGE_GREY);
-        content.setBorder(BorderFactory.createEmptyBorder(28, 32, 24, 32));
+        content.setBorder(BorderFactory.createEmptyBorder(20, 32, 20, 32));
         main.add(content, BorderLayout.CENTER);
 
-        JPanel body = new JPanel(new BorderLayout());
-        body.add(buildSidebar(), BorderLayout.WEST);
-        body.add(main, BorderLayout.CENTER);
-
+        // Menu bar under the title bar, the page in the middle, the status bar along the bottom.
+        JPanel menuBar = buildMenuBar();
         JPanel root = new JPanel(new BorderLayout());
-        root.add(buildBanner(), BorderLayout.NORTH);
-        root.add(body, BorderLayout.CENTER);
+        root.add(menuBar, BorderLayout.NORTH);
+        root.add(main, BorderLayout.CENTER);
+        root.add(buildStatusBar(), BorderLayout.SOUTH);
         setContentPane(root);
 
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setMinimumSize(new Dimension(1100, 680));
+        // Never narrower than the menu bar, so no menu item is ever cut off.
+        setMinimumSize(new Dimension(Math.max(1100, menuBar.getPreferredSize().width + 16), 680));
         setSize(1280, 800);                      // the size it returns to if the user restores it
         setLocationRelativeTo(null);
         setExtendedState(JFrame.MAXIMIZED_BOTH); // fill the whole screen, taskbar still visible
@@ -105,37 +104,39 @@ public class MainFrame extends JFrame {
 
     // ------------------------------------------------------------------ layout pieces
 
-    /** top strip: a 4-pixel teal line, then the grey "official website" banner. */
-    private JPanel buildBanner() {
+    /** Along the bottom: the system name, the course and today's date, in a slim grey bar. */
+    private JPanel buildStatusBar() {
         JLabel left = new JLabel("Azani Internet Service Provider  ·  Information System");
-        left.setFont(Theme.BANNER);
-        left.setForeground(Theme.LOGO_GREY);
-
+        JLabel middle = new JLabel("SCO 200  ·  Kenyatta University", SwingConstants.CENTER);
         JLabel date = new JLabel(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy")));
-        date.setFont(Theme.BANNER);
-        date.setForeground(Theme.LOGO_GREY);
+        for (JLabel label : new JLabel[] {left, middle, date}) {
+            label.setFont(Theme.BANNER);
+            label.setForeground(Theme.LOGO_GREY);
+        }
 
-        JPanel banner = new JPanel(new BorderLayout());
-        banner.setBackground(Theme.BANNER_GREY);
-        banner.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(4, 0, 0, 0, Theme.STRIPE_TEAL),   // the teal stripe
-                BorderFactory.createEmptyBorder(6, 24, 6, 32)));
-        banner.add(left, BorderLayout.WEST);
-        banner.add(date, BorderLayout.EAST);
-        return banner;
+        JPanel bar = new JPanel(new BorderLayout());
+        bar.setBackground(Theme.BANNER_GREY);
+        bar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.DIVIDER),
+                BorderFactory.createEmptyBorder(4, 24, 4, 32)));
+        bar.add(left, BorderLayout.WEST);
+        bar.add(middle, BorderLayout.CENTER);
+        bar.add(date, BorderLayout.EAST);
+        return bar;
     }
 
-    private JPanel buildSidebar() {
-        JPanel side = new JPanel(new BorderLayout());
-        side.setBackground(Theme.NAV_NAVY);
-        side.setPreferredSize(new Dimension(260, 0));
+    /** Right under the title bar: the logo, one button per page side by side, and Exit on the right. */
+    private JPanel buildMenuBar() {
+        JPanel bar = new JPanel(new BorderLayout());
+        bar.setBackground(Theme.NAV_NAVY);
+        bar.setBorder(BorderFactory.createMatteBorder(0, 0, 4, 0, Theme.STRIPE_TEAL));   // teal stripe under the menu
 
-        // Logo block, styled  grey word, then a bold green word.
+        // Logo block: a grey word, then a bold green word.
         JLabel word1 = new JLabel("Azani ");
-        word1.setFont(Theme.LOGO);
+        word1.setFont(Theme.LOGO.deriveFont(22f));       // a little smaller than the old sidebar logo, to keep the bar slim
         word1.setForeground(Theme.LOGO_GREY);
         JLabel word2 = new JLabel("ISP");
-        word2.setFont(Theme.LOGO_BOLD);
+        word2.setFont(Theme.LOGO_BOLD.deriveFont(22f));
         word2.setForeground(Theme.AID_GREEN);
         JPanel logoLine = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         logoLine.setOpaque(false);
@@ -145,26 +146,22 @@ public class MainFrame extends JFrame {
         JLabel tagline = new JLabel("INTERNET SERVICE PROVIDER");
         tagline.setFont(Theme.CAPTION.deriveFont(9.5f));
         tagline.setForeground(Theme.LOGO_GREY);
+        tagline.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 6));   // slack: bold small text draws a little wider than measured
 
         JPanel brand = new JPanel(new BorderLayout(0, 2));
         brand.setBackground(Theme.WHITE);
         brand.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 1, Theme.DIVIDER),
-                BorderFactory.createEmptyBorder(18, 24, 18, 16)));
+                BorderFactory.createMatteBorder(0, 0, 0, 1, Theme.DIVIDER),
+                BorderFactory.createEmptyBorder(6, 24, 6, 24)));
         brand.add(logoLine, BorderLayout.CENTER);
         brand.add(tagline, BorderLayout.SOUTH);
-        side.add(brand, BorderLayout.NORTH);
+        bar.add(brand, BorderLayout.WEST);
 
-        // One NavButton per page, stacked.
+        // One NavButton per page, side by side. BoxLayout along X keeps each button
+        // at its own width and stretches it to the full height of the bar.
         JPanel nav = new JPanel();
         nav.setOpaque(false);
-        nav.setLayout(new BoxLayout(nav, BoxLayout.Y_AXIS));
-        nav.setBorder(BorderFactory.createEmptyBorder(18, 0, 0, 0));
-        JLabel menu = new JLabel("MENU");
-        menu.setFont(Theme.CAPTION);
-        menu.setForeground(Theme.BORDER);
-        menu.setBorder(BorderFactory.createEmptyBorder(0, 24, 10, 0));
-        nav.add(menu);
+        nav.setLayout(new BoxLayout(nav, BoxLayout.X_AXIS));
         for (Map.Entry<String, Page> entry : pages.entrySet()) {
             String key = entry.getKey();
             NavButton b = new NavButton(entry.getValue().navText);
@@ -173,20 +170,12 @@ public class MainFrame extends JFrame {
             navButtons.put(key, b);
             nav.add(b);
         }
-        side.add(nav, BorderLayout.CENTER);
+        bar.add(nav, BorderLayout.CENTER);
 
         JButton exit = new NavButton("Exit");
         exit.addActionListener(e -> confirmExit());
-        JLabel footer = new JLabel("SCO 200  ·  Kenyatta University");
-        footer.setFont(Theme.SMALL);
-        footer.setForeground(Theme.BORDER);
-        footer.setBorder(BorderFactory.createEmptyBorder(10, 24, 18, 0));
-        JPanel bottom = new JPanel(new BorderLayout());
-        bottom.setOpaque(false);
-        bottom.add(exit, BorderLayout.NORTH);
-        bottom.add(footer, BorderLayout.SOUTH);
-        side.add(bottom, BorderLayout.SOUTH);
-        return side;
+        bar.add(exit, BorderLayout.EAST);
+        return bar;
     }
 
     private JPanel buildHeader() {
@@ -203,8 +192,8 @@ public class MainFrame extends JFrame {
         JPanel header = new JPanel(new BorderLayout());
         header.setBackground(Theme.WHITE);
         header.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.DIVIDER),   
-                BorderFactory.createEmptyBorder(20, 32, 20, 32)));
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.DIVIDER),
+                BorderFactory.createEmptyBorder(14, 32, 14, 32)));
         header.add(titles, BorderLayout.WEST);
         return header;
     }
@@ -238,7 +227,7 @@ public class MainFrame extends JFrame {
     }
 
     /**
-     * Your forms are JFrames. This lifts the panel out of a frame so it can live inside MainFrame,
+     * The forms are JFrames. This lifts the panel out of a frame so it can live inside MainFrame,
      * then throws the empty frame away. A form that is already a JPanel passes straight through.
      */
     private static JComponent contentOf(Container form) {
@@ -276,8 +265,8 @@ public class MainFrame extends JFrame {
     }
 
     /**
-     * Walks the component tree of a form and gives every part the LOOK
-     * white panels,label font and colour, blue buttons, styled tables.
+     * Walks the component tree of a form and gives every part the app's look:
+     * white panels, label font and colour, blue buttons, styled tables.
      */
     private static void applyTheme(Component c) {
         if (c instanceof JPanel || c instanceof JCheckBox || c instanceof JRadioButton) {
@@ -321,11 +310,11 @@ public class MainFrame extends JFrame {
         if (answer == JOptionPane.YES_OPTION) System.exit(0);
     }
 
-    // ------------------------------------------------------------------ sidebar button
+    // ------------------------------------------------------------------ menu bar button
 
     /**
-     * A flat sidebar button. It paints its own background, so the colours are exact.
-     * Hover uses a MouseAdapter: see the listener-versus-adapter note in the lesson.
+     * A flat menu-bar button. It paints its own background, so the colours are exact.
+     * Hover uses a MouseAdapter, so only the two mouse methods it needs are overridden.
      */
     private static class NavButton extends JButton {
         private boolean active;
@@ -335,14 +324,13 @@ public class MainFrame extends JFrame {
             super(text);
             setFont(Theme.NAV);
             setForeground(Theme.BANNER_GREY);
-            setHorizontalAlignment(SwingConstants.LEFT);
-            setBorder(BorderFactory.createEmptyBorder(13, 24, 13, 16));
+            setHorizontalAlignment(SwingConstants.CENTER);
+            setBorder(BorderFactory.createEmptyBorder(0, 18, 0, 18));
             setContentAreaFilled(false);     // stop the look and feel painting its own button shape
             setFocusPainted(false);
             setOpaque(false);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
-            setAlignmentX(LEFT_ALIGNMENT);
+            setAlignmentY(CENTER_ALIGNMENT);
 
             // MouseAdapter is a CLASS with empty bodies for all five MouseListener methods.
             // We extend it and override only the two we need.
@@ -359,6 +347,20 @@ public class MainFrame extends JFrame {
             repaint();
         }
 
+        // Sized for the bold (selected) text, so the buttons never shift when the selection changes.
+        @Override
+        public Dimension getPreferredSize() {
+            FontMetrics fm = getFontMetrics(Theme.NAV_ACTIVE);
+            Insets in = getInsets();
+            return new Dimension(fm.stringWidth(getText()) + in.left + in.right, fm.getHeight() + 24);
+        }
+
+        // In the menu bar: keep its own width, take the full height of the bar.
+        @Override
+        public Dimension getMaximumSize() {
+            return new Dimension(getPreferredSize().width, Integer.MAX_VALUE);
+        }
+
         @Override
         protected void paintComponent(Graphics g) {
             Color fill = active ? Theme.BUTTON_BLUE : hover ? Theme.LINK_BLUE : Theme.NAV_NAVY;
@@ -366,7 +368,7 @@ public class MainFrame extends JFrame {
             g.fillRect(0, 0, getWidth(), getHeight());
             if (active) {
                 g.setColor(Theme.AID_GREEN);
-                g.fillRect(0, 0, 5, getHeight());          // "Aid" green marker on the selected page
+                g.fillRect(0, getHeight() - 5, getWidth(), 5);   // green bar under the selected page
             }
             super.paintComponent(g);                       // then draw the text on top
         }

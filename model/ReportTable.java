@@ -6,7 +6,7 @@ import java.util.Collections;
 import java.util.List;
 
 // One finished report: a title, column headings and rows of cells.
-// The DAO fills it; step 9 hands columnArray() and rowArray() straight to a JTable,
+// ReportDAO fills it; ReportsForm hands columnArray() and rowArray() straight to a JTable,
 // so the data layer never needs to know Swing exists.
 public class ReportTable {
 
@@ -50,7 +50,7 @@ public class ReportTable {
         return new ReportTable(title, columns, withTotal);
     }
 
-    // Plain-text layout: the console now, a .txt export in step 9.
+    // Plain-text layout, for printing a report to the console while testing.
     public String toText() {
         int n = columns.size();
         int[] width = new int[n];

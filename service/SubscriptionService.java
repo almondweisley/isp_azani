@@ -2,7 +2,7 @@ package service;
 
 import dao.ServiceDAO;
 import model.BandwidthPlan;
-import model.Fees;                 // change or delete to match where your Fees class lives
+import model.Fees;
 import model.Subscription;
 import model.Upgrade;
 
@@ -21,7 +21,7 @@ public class SubscriptionService {
 
     private final ServiceDAO dao = new ServiceDAO();
 
-    // For the form's combo box in part 3.
+    // For the plan drop-down on SubscriptionForm.
     public List<BandwidthPlan> listPlans() throws ServiceException {
         try {
             return dao.listPlans();
@@ -30,7 +30,8 @@ public class SubscriptionService {
         }
     }
 
-    // Decision C: registration fee, installation fee, a ready latest visit, a valid plan.
+    // A subscription needs the registration fee, the installation fee, a ready latest visit
+    // and a valid plan.
     public Subscription subscribe(int institutionId, int planId, LocalDate startDate)
             throws ServiceException {
         if (startDate == null) {
@@ -98,7 +99,7 @@ public class SubscriptionService {
         }
     }
 
-    // The bill for one month. Decision B1: the discount applies in the upgrade month only.
+    // The bill for one month. The discount applies in the upgrade month only.
     public BigDecimal monthlyCharge(int institutionId, YearMonth month) throws ServiceException {
         try {
             Subscription sub = dao.findByInstitution(institutionId);

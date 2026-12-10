@@ -98,7 +98,6 @@ public class DashboardPanel extends JPanel {
     }
 
     private JPanel buildQuickActionsCard() {
-       
         JPanel card = new JPanel();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));   // stack children top to bottom
         card.setBackground(Theme.WHITE);
@@ -141,7 +140,7 @@ public class DashboardPanel extends JPanel {
 
     /**
      * Loads the numbers on a background thread so the window never freezes
-     * while the query travels to the Aiven server and back.
+     * while the query travels to the database server and back.
      */
     public void refresh() {
         refreshButton.setEnabled(false);
@@ -161,13 +160,12 @@ public class DashboardPanel extends JPanel {
                     statusLabel.setForeground(Theme.LOGO_GREY);
                     statusLabel.setText("Last updated at "
                             + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
-                                } catch (ExecutionException ex) {
+                } catch (ExecutionException ex) {
                     Throwable cause = ex.getCause();          // whatever doInBackground threw
                     statusLabel.setForeground(Theme.ERROR);
                     statusLabel.setText(cause instanceof ServiceException
                             ? cause.getMessage()
                             : "Could not load the dashboard: " + cause);  // shows the class name too
-                    cause.printStackTrace();   // console only, for debugging; remove before submission
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                 } finally {

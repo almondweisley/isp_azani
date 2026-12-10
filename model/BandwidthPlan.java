@@ -19,7 +19,7 @@ public class BandwidthPlan {
     public int getMbps()               { return mbps; }
     public BigDecimal getMonthlyCost() { return monthlyCost; }
 
-    // JComboBox calls toString() to draw each item, so the form in part 3 shows this text.
+    // JComboBox calls toString() to draw each item, so SubscriptionForm's plan list shows this text.
     @Override
     public String toString() {
         return String.format("%d Mbps - KSh %,.2f", mbps, monthlyCost);

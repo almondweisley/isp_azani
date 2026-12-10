@@ -130,7 +130,6 @@ public class ServiceDAO {
         }
     }
 
-
     // True when the institution has at least one payment of this type.
     // paymentType must match the CHECK constraint: 'registration', 'installation', ...
     public boolean hasPayment(int institutionId, String paymentType) throws SQLException {

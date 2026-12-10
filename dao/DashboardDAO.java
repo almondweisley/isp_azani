@@ -20,7 +20,7 @@ import java.util.List;
  */
 public class DashboardDAO {
 
-    // Four scalar subqueries in ONE statement: one network round trip to Aiven instead of four.
+    // Four scalar subqueries in ONE statement: one round trip to the database instead of four.
     private static final String STATS_SQL =
             "SELECT "
           + " (SELECT COUNT(*) FROM institutions) AS institutions, "

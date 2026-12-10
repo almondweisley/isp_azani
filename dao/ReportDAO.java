@@ -8,14 +8,18 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
-// Step 8: one method per list in task 3 and per computation in task 4.
-// Every method returns a ReportTable (headings plus rows), so step 9 can show any
+// One method per list in task 3 and per computation in task 4.
+// Every method returns a ReportTable (headings plus rows), so ReportsForm can show any
 // report in one JTable without writing a separate model class per report.
 // Headings come from the SQL aliases (AS `...`), read back through ResultSetMetaData.
-// Dates pass through DATE_FORMAT, so they reach Java as text and cannot shift (bug 1).
+// Dates pass through DATE_FORMAT, so they reach Java as text; no time zone can shift them.
 public class ReportDAO {
 
     // Must match the CHECK constraint on payments.payment_type.
@@ -23,6 +27,14 @@ public class ReportDAO {
     private static final String INSTALLATION = "installation";
     private static final String MONTHLY      = "monthly";
     private static final String RECONNECTION = "reconnection";
+
+    // Month filter. The reports that can be narrowed to a month carry one extra ? that is
+    // compared with LIKE: "2026-10" matches that month only, and "%" (SQL's wildcard for
+    // any text) matches every month. So "All months" and one month run the same query.
+    private static final String ALL_MONTHS = "%";
+
+    // "October 2026", for report titles; Locale.ENGLISH keeps the month name English on any PC.
+    private static final DateTimeFormatter MONTH_NAME = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH);
 
     // Shared by 3(d), 4(a) and 4(b): all equipment orders totalled per institution.
     // Declared first: a static field may only use constants declared above it.
@@ -58,6 +70,7 @@ public class ReportDAO {
                     + "ORDER BY i.name";
 
     // Brief 3(b): a defaulter holds at least one unsettled overdue fine.
+    // By month: only fines on that month's bill (billing_month is already text, "2026-10").
     private static final String DEFAULTERS =
             "SELECT i.institution_id AS `ID`, i.name AS `Institution`, i.type AS `Category`, "
                     + "       COUNT(*) AS `Months fined`, "
@@ -69,11 +82,12 @@ public class ReportDAO {
                     + "            THEN 'Disconnected' ELSE 'Connected' END AS `Service` "
                     + "FROM institutions i "
                     + "JOIN overdue_fines f ON f.institution_id = i.institution_id "
-                    + "WHERE f.settled = FALSE "
+                    + "WHERE f.settled = FALSE AND f.billing_month LIKE ? "
                     + "GROUP BY i.institution_id, i.name, i.type "
                     + "ORDER BY i.name";
 
     // Brief 3(c): every disconnection on record, open ones first.
+    // By month: disconnections made in that month.
     private static final String DISCONNECTION_ISSUES =
             "SELECT i.institution_id AS `ID`, i.name AS `Institution`, i.type AS `Category`, "
                     + "       c.phone AS `Contact phone`, "
@@ -83,6 +97,7 @@ public class ReportDAO {
                     + "FROM disconnections d "
                     + "JOIN institutions i ON i.institution_id = d.institution_id "
                     + "LEFT JOIN contact_persons c ON c.institution_id = i.institution_id "
+                    + "WHERE DATE_FORMAT(d.disconnected_on, '%Y-%m') LIKE ? "
                     + "ORDER BY d.reconnected, d.disconnected_on, i.name";
 
     // Brief 3(d): the latest site visit plus everything bought, one row per institution.
@@ -110,7 +125,7 @@ public class ReportDAO {
 
     // ---------------------------------------------------------------- task 4
 
-    // Brief 4(a), reading A3: registration fee + installation fee + PCs + LAN.
+    // Brief 4(a): registration fee + installation fee + PCs + LAN.
     // Fees come from payments (money recorded), equipment from equipment_orders.
     // Each side is totalled in its own derived table first, so joining both
     // cannot multiply rows (two payments x three orders would give six rows).
@@ -132,7 +147,7 @@ public class ReportDAO {
                     + "LEFT JOIN " + EQUIPMENT_TOTALS + "e ON e.institution_id = i.institution_id "
                     + "ORDER BY i.name";
 
-    // Brief 4(b), reading B1: every institution that bought any equipment.
+    // Brief 4(b): every institution that bought any equipment.
     // A plain JOIN (not LEFT) drops institutions with no order, which is the point here.
     private static final String EQUIPMENT_COST =
             "SELECT i.institution_id AS `ID`, i.name AS `Institution`, i.type AS `Category`, "
@@ -147,8 +162,9 @@ public class ReportDAO {
                     + "ORDER BY i.name";
 
     // Brief 4(c): one row per upgrade, using the rate stored on the upgrade row.
-    // Decision B1: the discount applies in the upgrade month only; later months pay full price.
+    // The discount applies in the upgrade month only; later months pay full price.
     // bandwidth_plans is joined twice under two aliases: bo (old plan) and bn (new plan).
+    // By month: upgrades made in that month.
     private static final String UPGRADED_CHARGES =
             "SELECT i.institution_id AS `ID`, i.name AS `Institution`, i.type AS `Category`, "
                     + "       DATE_FORMAT(u.upgraded_on, '%Y-%m-%d') AS `Upgraded on`, "
@@ -162,15 +178,18 @@ public class ReportDAO {
                     + "JOIN institutions i ON i.institution_id = s.institution_id "
                     + "JOIN bandwidth_plans bo ON bo.plan_id = u.old_plan_id "
                     + "JOIN bandwidth_plans bn ON bn.plan_id = u.new_plan_id "
+                    + "WHERE DATE_FORMAT(u.upgraded_on, '%Y-%m') LIKE ? "
                     + "ORDER BY i.name, u.upgraded_on";
 
-    // Brief 4(d), reading D1: money collected per institution category.
+    // Brief 4(d): money collected per institution category.
     // A late month is one monthly payment holding bill + fine (8050 = 7000 + 1050),
     // so the bill part is monthly payments minus the fines settled with them.
     // Unsettled fines are not collected money; they belong to 3(b) instead.
     // Payments and fines are totalled per institution first (no fan-out), then grouped by type.
     // FIELD() returns the position of type in its list, giving school order, not A to Z.
-    // The two ? marks take MONTHLY and RECONNECTION, in that order.
+    // By month: money paid in that month. A settled fine counts in the month it was paid,
+    // found by joining it to the late monthly payment that carried it (same bill month).
+    // The ? marks take MONTHLY, RECONNECTION and the month, then MONTHLY and the month again.
     private static final String CHARGES_BY_CATEGORY =
             "SELECT i.type AS `Category`, "
                     + "       COUNT(*) AS `Institutions`, "
@@ -182,18 +201,25 @@ public class ReportDAO {
                     + "LEFT JOIN (SELECT institution_id, "
                     + "                  SUM(CASE WHEN payment_type = ? THEN amount ELSE 0.00 END) AS monthly, "
                     + "                  SUM(CASE WHEN payment_type = ? THEN amount ELSE 0.00 END) AS reconnection "
-                    + "           FROM payments GROUP BY institution_id) p "
+                    + "           FROM payments WHERE DATE_FORMAT(paid_on, '%Y-%m') LIKE ? "
+                    + "           GROUP BY institution_id) p "
                     + "       ON p.institution_id = i.institution_id "
-                    + "LEFT JOIN (SELECT institution_id, SUM(fine_amount) AS fines "
-                    + "           FROM overdue_fines WHERE settled = TRUE "
-                    + "           GROUP BY institution_id) f "
+                    + "LEFT JOIN (SELECT f.institution_id, SUM(f.fine_amount) AS fines "
+                    + "           FROM overdue_fines f "
+                    + "           JOIN payments pf ON pf.institution_id = f.institution_id "
+                    + "                           AND pf.payment_type = ? "
+                    + "                           AND pf.billing_month = f.billing_month "
+                    + "           WHERE f.settled = TRUE AND DATE_FORMAT(pf.paid_on, '%Y-%m') LIKE ? "
+                    + "           GROUP BY f.institution_id) f "
                     + "       ON f.institution_id = i.institution_id "
                     + "GROUP BY i.type "
                     + "ORDER BY FIELD(i.type, 'primary', 'junior', 'senior', 'college')";
 
-    // Brief 4(e), reading E2: one row per institution, one column per service (a pivot).
-    // Each SUM(CASE ...) keeps only one payment type; the ? marks take the four types in order.
-    // Monthly includes any fine paid with a late bill.
+    // Brief 4(e): one row per institution, one column per service (a pivot).
+    // Each SUM(CASE ...) keeps only one payment type; the ? marks take the four types in order,
+    // then the month. Monthly includes any fine paid with a late bill.
+    // By month: payments made in that month. The month test sits in the ON clause, not in a
+    // WHERE, so an institution that paid nothing that month still gets its row, with zeros.
     private static final String AMOUNT_PER_SERVICE =
             "SELECT i.institution_id AS `ID`, i.name AS `Institution`, i.type AS `Category`, "
                     + "       SUM(CASE WHEN p.payment_type = ? THEN p.amount ELSE 0.00 END) AS `Registration`, "
@@ -203,6 +229,7 @@ public class ReportDAO {
                     + "       COALESCE(SUM(p.amount), 0.00) AS `Total` "
                     + "FROM institutions i "
                     + "LEFT JOIN payments p ON p.institution_id = i.institution_id "
+                    + "                    AND DATE_FORMAT(p.paid_on, '%Y-%m') LIKE ? "
                     + "GROUP BY i.institution_id, i.name, i.type "
                     + "ORDER BY i.name";
 
@@ -212,12 +239,15 @@ public class ReportDAO {
         return run("3(a) Registered institutions", REGISTERED_INSTITUTIONS);
     }
 
-    public ReportTable defaulters() throws SQLException {
-        return run("3(b) Defaulters", DEFAULTERS);
+    // The five reports below that take a YearMonth can be narrowed to one month; null means all months.
+
+    public ReportTable defaulters(YearMonth month) throws SQLException {
+        return run(titled("3(b) Defaulters", "bills of", month), DEFAULTERS, pattern(month));
     }
 
-    public ReportTable disconnectionIssues() throws SQLException {
-        return run("3(c) Institutions with disconnection issues", DISCONNECTION_ISSUES);
+    public ReportTable disconnectionIssues(YearMonth month) throws SQLException {
+        return run(titled("3(c) Institutions with disconnection issues", "disconnected in", month),
+                DISCONNECTION_ISSUES, pattern(month));
     }
 
     public ReportTable infrastructureRequirements() throws SQLException {
@@ -235,21 +265,62 @@ public class ReportDAO {
                 .withTotalRow("TOTAL", 1);
     }
 
-    public ReportTable upgradedCharges() throws SQLException {
-        return run("4(c) Monthly charges for upgraded services", UPGRADED_CHARGES)
+    public ReportTable upgradedCharges(YearMonth month) throws SQLException {
+        return run(titled("4(c) Monthly charges for upgraded services", "upgraded in", month),
+                UPGRADED_CHARGES, pattern(month))
                 .withTotalRow("TOTAL", 1);
     }
 
-    public ReportTable chargesByCategory() throws SQLException {
-        return run("4(d) Monthly charges, fines and reconnection fees by category",
-                CHARGES_BY_CATEGORY, MONTHLY, RECONNECTION)
+    public ReportTable chargesByCategory(YearMonth month) throws SQLException {
+        return run(titled("4(d) Monthly charges, fines and reconnection fees by category", "paid in", month),
+                CHARGES_BY_CATEGORY, MONTHLY, RECONNECTION, pattern(month), MONTHLY, pattern(month))
                 .withTotalRow("TOTAL", 0);                 // label goes in the Category column
     }
 
-    public ReportTable amountPerService() throws SQLException {
-        return run("4(e) Amount per service by institution", AMOUNT_PER_SERVICE,
-                REGISTRATION, INSTALLATION, MONTHLY, RECONNECTION)
+    public ReportTable amountPerService(YearMonth month) throws SQLException {
+        return run(titled("4(e) Amount per service by institution", "paid in", month), AMOUNT_PER_SERVICE,
+                REGISTRATION, INSTALLATION, MONTHLY, RECONNECTION, pattern(month))
                 .withTotalRow("TOTAL", 1);
+    }
+
+    // Every month that has something a report can be narrowed to: payments, fines,
+    // disconnections or upgrades. UNION (not UNION ALL) drops the repeats. Newest first.
+    private static final String MONTHS =
+            "SELECT DATE_FORMAT(paid_on, '%Y-%m') AS m FROM payments "
+                    + "UNION SELECT billing_month FROM overdue_fines "
+                    + "UNION SELECT DATE_FORMAT(disconnected_on, '%Y-%m') FROM disconnections "
+                    + "UNION SELECT DATE_FORMAT(upgraded_on, '%Y-%m') FROM upgrades "
+                    + "ORDER BY m DESC";
+
+    public List<YearMonth> listMonths() throws SQLException {
+        List<YearMonth> months = new ArrayList<>();
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(MONTHS);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                String text = rs.getString(1);
+                if (text == null) {
+                    continue;
+                }
+                try {
+                    months.add(YearMonth.parse(text));              // "2026-10" becomes a YearMonth
+                } catch (DateTimeParseException badRow) {
+                    // a malformed billing month is skipped rather than breaking the whole list
+                }
+            }
+        }
+        return months;
+    }
+
+    // "2026-10" for one month, "%" for all months (see ALL_MONTHS).
+    private static String pattern(YearMonth month) {
+        return month == null ? ALL_MONTHS : month.toString();
+    }
+
+    // Adds the month to a report's title, so the screen, the printout and the CSV all say
+    // which month they cover: "3(b) Defaulters, bills of October 2026".
+    private static String titled(String title, String meaning, YearMonth month) {
+        return month == null ? title : title + ", " + meaning + " " + month.format(MONTH_NAME);
     }
 
     // One runner for every report. Object... params is varargs: zero or more values,

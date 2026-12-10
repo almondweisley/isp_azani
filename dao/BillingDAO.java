@@ -90,7 +90,7 @@ public class BillingDAO {
         }
     }
 
-    // Decision D5a: true when the service stood cut off on this day.
+    // True when the service stood cut off on this day.
     public boolean cutOffOn(int institutionId, LocalDate day) throws SQLException {
         String sql = "SELECT 1 FROM disconnections WHERE institution_id = ? AND disconnected_on <= ? "
                 + "AND (reconnected = FALSE OR reconnected_on > ?) LIMIT 1";
@@ -141,15 +141,18 @@ public class BillingDAO {
         }
     }
 
-    // One transaction: the disconnection row and the subscription status (decision D4a).
+    // One transaction: the disconnection row and the subscription status.
     public void disconnect(Disconnection d, int subscriptionId) throws SQLException {
         String insertSql = "INSERT INTO disconnections (institution_id, disconnected_on, reconnected, reconnected_on) "
                 + "VALUES (?, ?, FALSE, NULL)";
         String updateSql = "UPDATE subscriptions SET status = ? WHERE subscription_id = ?";
+        // The institution shows as suspended (report 3(a)) for as long as it stays cut off.
+        String suspendSql = "UPDATE institutions SET status = 'suspended' WHERE institution_id = ?";
         try (Connection con = DBConnection.getConnection()) {
             con.setAutoCommit(false);
             try (PreparedStatement ins = con.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS);
-                 PreparedStatement upd = con.prepareStatement(updateSql)) {
+                 PreparedStatement upd = con.prepareStatement(updateSql);
+                 PreparedStatement suspend = con.prepareStatement(suspendSql)) {
                 ins.setInt(1, d.getInstitutionId());
                 ins.setDate(2, Date.valueOf(d.getDisconnectedOn()));
                 ins.executeUpdate();
@@ -160,6 +163,8 @@ public class BillingDAO {
                 upd.setString(1, Subscription.DISCONNECTED);
                 upd.setInt(2, subscriptionId);
                 upd.executeUpdate();
+                suspend.setInt(1, d.getInstitutionId());
+                suspend.executeUpdate();
                 con.commit();
             } catch (SQLException e) {
                 con.rollback();
@@ -168,7 +173,7 @@ public class BillingDAO {
         }
     }
 
-    // Decision D1a in one transaction: the bill-plus-fine payment and the settled fine.
+    // One transaction: the bill-plus-fine payment and the settled fine.
     public void recordLatePayment(Payment p, OverdueFine fine) throws SQLException {
         String settleSql = "UPDATE overdue_fines SET settled = TRUE WHERE fine_id = ? AND settled = FALSE";
         try (Connection con = DBConnection.getConnection()) {
@@ -198,10 +203,12 @@ public class BillingDAO {
         String closeSql = "UPDATE disconnections SET reconnected = TRUE, reconnected_on = ? "
                 + "WHERE disconnection_id = ? AND reconnected = FALSE";
         String activeSql = "UPDATE subscriptions SET status = ? WHERE subscription_id = ?";
+        String restoreSql = "UPDATE institutions SET status = 'active' WHERE institution_id = ?";
         try (Connection con = DBConnection.getConnection()) {
             con.setAutoCommit(false);
             try (PreparedStatement close = con.prepareStatement(closeSql);
-                 PreparedStatement active = con.prepareStatement(activeSql)) {
+                 PreparedStatement active = con.prepareStatement(activeSql);
+                 PreparedStatement restore = con.prepareStatement(restoreSql)) {
                 insertPayment(con, p);
                 close.setDate(1, Date.valueOf(d.getReconnectedOn()));
                 close.setInt(2, d.getDisconnectionId());
@@ -211,6 +218,8 @@ public class BillingDAO {
                 active.setString(1, Subscription.ACTIVE);
                 active.setInt(2, subscriptionId);
                 active.executeUpdate();
+                restore.setInt(1, d.getInstitutionId());
+                restore.executeUpdate();
                 con.commit();
             } catch (SQLException e) {
                 con.rollback();
