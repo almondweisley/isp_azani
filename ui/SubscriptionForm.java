@@ -44,7 +44,7 @@ public class SubscriptionForm extends JFrame {
         upgradeButton.addActionListener(e -> upgrade());             // lambda implements ActionListener
         chargeButton.addActionListener(e -> showCharge());
 
-        setDefaultCloseOperation(DISPOSE_ON_CLOSE);  // closes this window, leaves MainFrame running later
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);  // closes this window only, not the whole app
         pack();
         setLocationRelativeTo(null);
     }

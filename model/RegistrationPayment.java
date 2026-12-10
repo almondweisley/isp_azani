@@ -1,20 +1,21 @@
-package model; 
+package model;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-public class RegistrationPayment extends Payment{
+public class RegistrationPayment extends Payment {
+
     public RegistrationPayment(int institutionId, LocalDate paidOn) {
         super(institutionId, paidOn);
     }
+
     @Override
-    public String getType(){
-        return "Registration";
+    public String getType() {
+        return "registration";
     }
 
     @Override
-    public BigDecimal amountDue(){
+    public BigDecimal amountDue() {
         return money(Fees.REGISTRATION);
     }
-    
 }

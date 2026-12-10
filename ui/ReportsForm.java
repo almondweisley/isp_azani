@@ -13,6 +13,9 @@ import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.text.DecimalFormat;
 import java.text.MessageFormat;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -33,23 +36,26 @@ import model.ReportType;
 import service.ReportService;
 import service.ServiceException;
 
-// Task 5: pick a report, see it in a JTable, then export it to CSV or print it.
-// Event sources: reportBox, showButton, exportButton, printButton.
-// Every one of them fires an ActionEvent, so one ActionListener (this form) catches all four.
+// Task 5: pick a report and, for reports that go by month, the month to view;
+// see it in a JTable, then export it to CSV or print it.
+// Event sources: reportBox, monthBox, showButton, exportButton, printButton.
+// Every one of them fires an ActionEvent, so one ActionListener (this form) catches all five.
 public class ReportsForm extends JFrame implements ActionListener {
 
     private final ReportService reportService = new ReportService();
 
     private final JComboBox<ReportType> reportBox = new JComboBox<>(ReportType.values()); // event source 1
-    private final JButton showButton = new JButton("Show");                              // event source 2
-    private final JButton exportButton = new JButton("Export CSV");                      // event source 3
-    private final JButton printButton = new JButton("Print");                            // event source 4
+    private final JComboBox<MonthChoice> monthBox = new JComboBox<>();                    // event source 2
+    private final JButton showButton = new JButton("Show");                              // event source 3
+    private final JButton exportButton = new JButton("Export CSV");                      // event source 4
+    private final JButton printButton = new JButton("Print");                            // event source 5
     private final JTable table = new JTable();
     private final JLabel statusLabel = new JLabel(" ");
 
     // The report on screen now, kept so Export and Print use exactly what the user sees.
     private ReportTable currentReport;
     private ReportType currentType;
+    private YearMonth currentMonth;                        // null when the report covers all months
 
     public ReportsForm() {
         super("Azani - Reports");
@@ -57,6 +63,8 @@ public class ReportsForm extends JFrame implements ActionListener {
         JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
         top.add(new JLabel("Report:"));
         top.add(reportBox);
+        top.add(new JLabel("Month:"));
+        top.add(monthBox);
         top.add(showButton);
         top.add(exportButton);
         top.add(printButton);
@@ -73,8 +81,13 @@ public class ReportsForm extends JFrame implements ActionListener {
         add(new JScrollPane(table), BorderLayout.CENTER);  // the scroll pane also shows the column headings
         add(statusLabel, BorderLayout.SOUTH);
 
-        // Registration: this form listens to all four sources.
+        // Fill the Month box BEFORE registering the listeners: addItem fires an ActionEvent,
+        // and a listener already in place would load a report for every month added.
+        loadMonths();
+
+        // Registration: this form listens to all five sources.
         reportBox.addActionListener(this);
+        monthBox.addActionListener(this);
         showButton.addActionListener(this);
         exportButton.addActionListener(this);
         printButton.addActionListener(this);
@@ -92,7 +105,7 @@ public class ReportsForm extends JFrame implements ActionListener {
     @Override
     public void actionPerformed(ActionEvent e) {
         Object source = e.getSource();
-        if (source == reportBox || source == showButton) {
+        if (source == reportBox || source == monthBox || source == showButton) {
             showReport();                                  // Show re-reads the database: a refresh
         } else if (source == exportButton) {
             exportReport();
@@ -101,10 +114,29 @@ public class ReportsForm extends JFrame implements ActionListener {
         }
     }
 
+    // "All months" first, then every month that has data, newest first.
+    private void loadMonths() {
+        monthBox.addItem(MonthChoice.ALL);
+        monthBox.setPrototypeDisplayValue(new MonthChoice(YearMonth.of(2026, 9)));  // "September 2026": widest name
+        try {
+            for (YearMonth m : reportService.listMonths()) {
+                monthBox.addItem(new MonthChoice(m));
+            }
+        } catch (ServiceException ex) {
+            showError(ex.getMessage());                    // "All months" stays, so every report still works
+        }
+    }
+
     private void showReport() {
         ReportType type = (ReportType) reportBox.getSelectedItem();
+        // The Month box only means something for reports that go by month; for the rest it is greyed out.
+        boolean byMonth = type != null && type.isByMonth();
+        monthBox.setEnabled(byMonth);
+        monthBox.setToolTipText(byMonth ? "Choose the month to view" : "This report always covers all months");
+        MonthChoice choice = (MonthChoice) monthBox.getSelectedItem();
+        YearMonth month = (byMonth && choice != null) ? choice.month() : null;
         try {
-            ReportTable report = reportService.load(type);
+            ReportTable report = reportService.load(type, month);
             // Anonymous inner class: a one-off subclass of DefaultTableModel that makes every cell read-only.
             DefaultTableModel model = new DefaultTableModel(report.rowArray(), report.columnArray()) {
                 @Override
@@ -116,6 +148,7 @@ public class ReportsForm extends JFrame implements ActionListener {
             fitColumns();
             currentReport = report;
             currentType = type;
+            currentMonth = month;
             exportButton.setEnabled(true);
             printButton.setEnabled(true);
             showInfo(report.getTitle() + ": " + report.getRowCount() + " row(s).");
@@ -123,6 +156,7 @@ public class ReportsForm extends JFrame implements ActionListener {
             table.setModel(new DefaultTableModel());       // never leave an old report under a new title
             currentReport = null;
             currentType = null;
+            currentMonth = null;
             exportButton.setEnabled(false);
             printButton.setEnabled(false);
             showError(ex.getMessage());
@@ -135,7 +169,9 @@ public class ReportsForm extends JFrame implements ActionListener {
             return;
         }
         JFileChooser chooser = new JFileChooser();
-        chooser.setSelectedFile(new File(currentType.getFileName() + ".csv"));
+        // A month report gets the month in its file name: 4e_amount_per_service_2026-10.csv
+        String name = currentType.getFileName() + (currentMonth == null ? "" : "_" + currentMonth);
+        chooser.setSelectedFile(new File(name + ".csv"));
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
             showInfo("Export cancelled.");
             return;
@@ -217,6 +253,19 @@ public class ReportsForm extends JFrame implements ActionListener {
                     || (table.getColumnCount() > 1 && "TOTAL".equals(table.getValueAt(row, 1)));
             setFont(totalRow ? table.getFont().deriveFont(Font.BOLD) : table.getFont());
             return this;
+        }
+    }
+
+    // One entry in the Month box. A record: Java writes its constructor, month() and equals().
+    // month is null for "All months". toString() is the text the JComboBox shows.
+    private record MonthChoice(YearMonth month) {
+
+        static final MonthChoice ALL = new MonthChoice(null);
+        private static final DateTimeFormatter NAME = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH);
+
+        @Override
+        public String toString() {
+            return month == null ? "All months" : month.format(NAME);   // "October 2026"
         }
     }
 

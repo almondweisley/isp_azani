@@ -25,7 +25,7 @@ import service.ServiceException;
 
 public class PaymentForm extends JFrame implements ActionListener {
 
-    // Task 2 names three payment types. Reconnection belongs to BillingForm (step 7).
+    // Task 2 names three payment types. Reconnection belongs to BillingForm.
     private static final String[] TYPES = {"registration", "installation", "monthly"};
 
     private final PaymentService paymentService = new PaymentService();

@@ -13,7 +13,6 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-
 public final class Theme {
 
     private Theme() { }   // constants only, no objects
@@ -53,12 +52,12 @@ public final class Theme {
     public static final Font NAV        = PUBLIC_SANS.deriveFont(15f);       // sidebar menu
     public static final Font NAV_ACTIVE = PUBLIC_SANS_BOLD.deriveFont(15f);
     public static final Font CAPTION    = PUBLIC_SANS_BOLD.deriveFont(11.5f); // small upper-case captions
-    public static final Font LOGO       = PUBLIC_SANS.deriveFont(26f);       // "Azani" 
-    public static final Font LOGO_BOLD  = PUBLIC_SANS_BOLD.deriveFont(26f);  // "ISP"  
-    public static final Font TITLE      = ROBOTO_COND.deriveFont(26f);       // page title ("Create an Account")
-    public static final Font HEADING_F  = ROBOTO_COND_BOLD.deriveFont(18f);  // card titles ("What You'll Need")
+    public static final Font LOGO       = PUBLIC_SANS.deriveFont(26f);       // "Azani"
+    public static final Font LOGO_BOLD  = PUBLIC_SANS_BOLD.deriveFont(26f);  // "ISP"
+    public static final Font TITLE      = ROBOTO_COND.deriveFont(26f);       // page title ("Register institution")
+    public static final Font HEADING_F  = ROBOTO_COND_BOLD.deriveFont(18f);  // card titles ("Recent payments")
     public static final Font BODY       = ROBOTO_COND.deriveFont(15f);       // paragraphs, labels, fields
-    public static final Font BUTTON     = ROBOTO_COND_BOLD.deriveFont(15f);  // "Get Started"
+    public static final Font BUTTON     = ROBOTO_COND_BOLD.deriveFont(15f);  // button text
     public static final Font KPI        = ROBOTO_COND_BOLD.deriveFont(32f);  // the big dashboard numbers
     public static final Font LIST       = MERRIWEATHER.deriveFont(14f);      // list content: table rows
     public static final Font SMALL      = PUBLIC_SANS.deriveFont(13f);       // footer-sized notes
@@ -103,7 +102,7 @@ public final class Theme {
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     }
 
-    /** One look for every JTable: tinted header like the "What You'll Need" box, serif rows like its list. */
+    /** One look for every JTable: a tinted header row and serif text in the rows. */
     public static void styleTable(JTable table) {
         table.setRowHeight(36);
         table.setFont(LIST);

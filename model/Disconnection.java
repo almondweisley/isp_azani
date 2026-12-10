@@ -41,7 +41,7 @@ public class Disconnection {
         this.reconnectedOn = on;
     }
 
-    public int getDisconnectionId()     {
+    public int getDisconnectionId() {
         return disconnectionId;
     }
     public int getInstitutionId() {
@@ -50,7 +50,7 @@ public class Disconnection {
     public LocalDate getDisconnectedOn() {
         return disconnectedOn;
     }
-    public boolean isReconnected()      {
+    public boolean isReconnected() {
         return reconnected;
     }
     public LocalDate getReconnectedOn() {

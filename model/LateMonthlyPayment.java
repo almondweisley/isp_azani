@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 
-// Decision D1a: a late bill and its fine travel in one 'monthly' payment row.
+// A late bill and its fine travel together in one 'monthly' payment row.
 // getType() is inherited, so the row still says "monthly".
 public class LateMonthlyPayment extends MonthlyPayment {
 

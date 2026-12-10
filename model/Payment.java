@@ -4,8 +4,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 
-public abstract class Payment{
-    
+public abstract class Payment {
+
     private int paymentId;
     private final int institutionId;
     private final LocalDate paidOn;
@@ -15,10 +15,10 @@ public abstract class Payment{
         this.paidOn = paidOn;
     }
 
-    //The exact value stored in payment.payment_type
+    // The exact value stored in payments.payment_type
     public abstract String getType();
 
-    //What the institution owes for this payment
+    // What the institution owes for this payment
     public abstract BigDecimal amountDue();
 
     public String getBillingMonth() {
@@ -40,9 +40,7 @@ public abstract class Payment{
         return institutionId;
     }
 
-    public LocalDate getPaidOn(){
+    public LocalDate getPaidOn() {
         return paidOn;
     }
-    
-
-} 
+}

@@ -18,7 +18,7 @@ public class DashboardService {
     public DashboardStats load() throws ServiceException {
         try {
             return dao.load(LocalDate.now(), RECENT_ROWS);
-                } catch (SQLException e) {
+        } catch (SQLException e) {
             // Pass MySQL's own reason through, so the status label says what actually went wrong.
             throw new ServiceException("Could not load the dashboard: " + e.getMessage(), e);
         }

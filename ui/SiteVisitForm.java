@@ -137,7 +137,6 @@ public class SiteVisitForm extends JFrame implements ActionListener {
             statusLabel.setForeground(Color.RED);
             // The user sees a readable reason instead of a guess about the connection.
             statusLabel.setText("Could not save the site visit: " + rootMessage(ex));
-            ex.printStackTrace();   // console only, for you while debugging; delete before submission
         }
     }
 
@@ -157,7 +156,7 @@ public class SiteVisitForm extends JFrame implements ActionListener {
     }
 
     // Walks down the exception chain and returns the deepest message,
-// which is usually MySQL's own explanation of the failure.
+    // which is usually MySQL's own explanation of the failure.
     private static String rootMessage(Throwable t) {
         while (t.getCause() != null) {   // each getCause() steps one level down the chain
             t = t.getCause();

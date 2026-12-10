@@ -11,16 +11,14 @@ public class Institution {
     private String status;
     private ContactPerson contact;
 
-
-    public Institution(String name, String type, String address, ContactPerson contact){
+    public Institution(String name, String type, String address, ContactPerson contact) {
         this.name = name;
         this.type = type;
         this.address = address;
         this.contact = contact;
     }
-     
 
-    public Institution(int institutionId, String name, String type, String address, LocalDate registeredOn, String status){
+    public Institution(int institutionId, String name, String type, String address, LocalDate registeredOn, String status) {
         this.institutionId = institutionId;
         this.name = name;
         this.type = type;
@@ -32,13 +30,13 @@ public class Institution {
     public int getInstitutionId() {
         return institutionId;
     }
-    public String getName(){
+    public String getName() {
         return name;
     }
     public String getType() {
         return type;
     }
-    public String getAddress(){
+    public String getAddress() {
         return address;
     }
     public LocalDate getRegisteredOn() {
@@ -54,7 +52,7 @@ public class Institution {
     public void setInstitutionId(int institutionId) {
         this.institutionId = institutionId;
     }
-    public void setRegisteredOn( LocalDate registeredOn) {
+    public void setRegisteredOn(LocalDate registeredOn) {
         this.registeredOn = registeredOn;
     }
     public void setStatus(String status) {

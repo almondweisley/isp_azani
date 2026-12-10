@@ -44,7 +44,7 @@ public class SiteService {
         }
 
         try {
-            // Decision: a new visit is refused only after a visit that found the institution ready.
+            // A new visit is refused only after a visit that found the institution ready.
             if (Boolean.TRUE.equals(siteDAO.latestReadiness(institutionId))) {
                 throw new ServiceException("The institution already passed its site visit.");
             }
@@ -52,7 +52,7 @@ public class SiteService {
             LANNodeTier tier = null;
             if (lanNodes > 0) {
                 tier = siteDAO.findTierFor(lanNodes);
-                if (tier == null) {   // decision 2A: Table 2 covers 2 to 100 nodes only
+                if (tier == null) {   // Table 2 covers 2 to 100 nodes only
                     throw new ServiceException("Azani sells LAN packages for 2 to 100 nodes only; "
                             + lanNodes + " nodes falls outside that range.");
                 }

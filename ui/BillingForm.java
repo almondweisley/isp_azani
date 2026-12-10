@@ -18,7 +18,7 @@ public class BillingForm extends JFrame {
     private final BillingService billingService = new BillingService();   // field: every method can see it
 
     private final JTextField institutionIdField = new JTextField(6);
-    // Machine date as the default until you choose the business time zone (open decision)
+    // Today's date, from this computer's clock, as the default
     private final JTextField dateField = new JTextField(LocalDate.now().toString(), 10);
     private final JTextField billingMonthField = new JTextField(7);
     private final JButton runButton = new JButton("Run billing");             // event source 1
